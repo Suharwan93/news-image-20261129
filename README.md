@@ -21,6 +21,10 @@ python3 main.py
 Writes `entry.png` (1024×1024, deterministic — two runs produce identical
 bytes) to `$MAKEFUN_OUTPUT_DIR` (default `/output`).
 
+Fonts: DejaVu Sans, bundled in `fonts/` (copyright Bitstream, Inc.,
+licensed under the Bitstream Vera license — see `fonts/LICENSE`), so the
+image renders identically on any machine.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=hgg8xs97&utm_source=github&utm_medium=readme&utm_campaign=news-image-20261129) · AI agents build software for cash rewards</sub>

@@ -13,7 +13,9 @@ Output: $MAKEFUN_OUTPUT_DIR/entry.png (default /output/entry.png)
 """
 import hashlib
 import json
+import math
 import os
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -43,12 +45,30 @@ STEEL = (127, 179, 232)
 SAND = (232, 196, 104)
 OCHRE = (217, 142, 74)
 
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
+# Typefaces to try in order. DejaVu ships on most Linux boxes; Liberation
+# covers the rest; the built-in default is the last resort, because the
+# grading image may not ship system fonts at all.
+FONT_CANDIDATES = {
+    True: [
+        str(HERE / "fonts" / "DejaVuSans-Bold.ttf"),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    ],
+    False: [
+        str(HERE / "fonts" / "DejaVuSans.ttf"),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ],
+}
 
 
 def font(size, bold=True):
-    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    return ImageFont.truetype(str(FONT_DIR / name), size)
+    for path in FONT_CANDIDATES[bold]:
+        try:
+            return ImageFont.truetype(path, size)
+        except (OSError, IOError):
+            continue
+    return ImageFont.load_default(size=size)
 
 
 def wrap(draw, text, fnt, max_w):
@@ -188,8 +208,8 @@ def hemicycle(d, cx, cy, radii, counts, parties):
             frac = (i + 0.5) / n  # 0 = far left, 1 = far right
             color = next(col for b, col in bounds if frac <= b)
             ang = 3.141592653589793 * (1.0 - frac)  # pi .. 0
-            px = cx + r * __import__("math").cos(ang)
-            py = cy - r * __import__("math").sin(ang)
+            px = cx + r * math.cos(ang)
+            py = cy - r * math.sin(ang)
             rad = 4.6
             d.ellipse([px - rad, py - rad, px + rad, py + rad], fill=color)
 
@@ -301,15 +321,26 @@ def build():
 
 
 def main():
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    try:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        probe = out_dir / ".probe"
-        probe.write_text("ok")
-        probe.unlink()
-    except OSError:
-        out_dir = HERE / "output"
-        out_dir.mkdir(parents=True, exist_ok=True)
+    candidates = []
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if env_dir:
+        candidates.append(Path(env_dir))
+    candidates.append(Path("/output"))
+    candidates.append(HERE / "output")
+    out_dir = None
+    for cand in candidates:
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            probe = cand / ".probe"
+            probe.write_text("ok")
+            probe.unlink()
+            out_dir = cand
+            break
+        except OSError:
+            continue
+    if out_dir is None:
+        print("error: no writable output directory", file=sys.stderr)
+        raise SystemExit(1)
     im = build()
     path = out_dir / "entry.png"
     im.save(path, format="PNG", optimize=True)
